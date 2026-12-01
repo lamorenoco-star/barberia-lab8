@@ -18,14 +18,12 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Incorporar la copia académica a main
+      - name: Permitir reintentos durante el arranque
         run: |
-          if [[ -f barberia-backend.zip ]]; then
-            echo 'a596a6716e58a7526d6c39e60a8bb00b65b12e7af96803ae22909684b3bbcdc5  barberia-backend.zip' | sha256sum -c -
-            unzip -q -o barberia-backend.zip -x '.github/*'
-            git rm barberia-backend.zip
-            git add -- . ':!.github'
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Integra la copia aislada de Laravel para el Laboratorio 8'
+          if ! grep -q -- --retry-all-errors lab/verificar-docker.sh; then
+            sed -i 's/--retry-connrefused /--retry-connrefused --retry-all-errors /' lab/verificar-docker.sh
+            git add lab/verificar-docker.sh
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Reintenta la consulta mientras arranca el contenedor'
             git push origin HEAD:main
           fi
       - name: Ejecutar experimentos de Docker
