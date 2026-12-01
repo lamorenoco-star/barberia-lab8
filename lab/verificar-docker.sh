@@ -30,7 +30,7 @@ docker run --rm hello-world | tee "$out/E2-hello-world.txt"
 
 docker run -d -p 127.0.0.1:18085:80 --name "$web" nginx:alpine
 wait_http() {
-  curl --fail --silent --show-error --retry 25 --retry-delay 1 --retry-connrefused "$@"
+  curl --fail --silent --show-error --retry 25 --retry-delay 1 --retry-connrefused --retry-all-errors "$@"
 }
 wait_http http://127.0.0.1:18085/ >/dev/null
 { docker ps --filter "name=^/$web$"; docker logs "$web"; } 2>&1 | tee "$out/E3.txt"
