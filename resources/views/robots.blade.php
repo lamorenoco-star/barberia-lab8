@@ -1,0 +1,36 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /logout
+Disallow: /dashboard
+Disallow: /seguimiento/
+Disallow: /encuesta/
+Disallow: /reservar/horarios
+Disallow: /webhook/
+Disallow: /push/
+Disallow: /salud
+Disallow: /errores-cliente
+Disallow: /sesion/
+Disallow: /reservar/estado/
+Disallow: /evolution/
+Disallow: /notificaciones
+Disallow: /sales
+Disallow: /turns
+Disallow: /appointments
+Disallow: /cash
+Disallow: /expenses
+Disallow: /barbers
+Disallow: /services
+Disallow: /insumos
+Disallow: /disponibilidad
+Disallow: /nomina
+Disallow: /commissions
+Disallow: /pos
+Disallow: /reports
+Disallow: /reviews
+Disallow: /home-slides
+Disallow: /site-settings
+Disallow: /whatsapp
+Disallow: /encuestas
+
+Sitemap: {{ route('sitemap') }}
