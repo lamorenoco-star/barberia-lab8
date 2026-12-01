@@ -1,0 +1,44 @@
+name: Imagen
+
+'on':
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  imagen:
+    if: github.repository == 'lamorenoco-star/barberia-lab8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Nombre de la imagen en minúsculas
+        run: echo "IMAGEN=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ${{ env.IMAGEN }}:${{ github.ref_name }}
+            ${{ env.IMAGEN }}:latest
+      - name: Descargar y verificar la imagen publicada
+        run: |
+          docker pull "$IMAGEN:$GITHUB_REF_NAME"
+          docker run -d --rm --name barberia-lab8-ghcr -p 127.0.0.1:18084:8080 "$IMAGEN:$GITHUB_REF_NAME"
+          trap 'docker stop barberia-lab8-ghcr' EXIT
+          curl --fail --show-error --retry 25 --retry-all-errors --retry-delay 1 -i http://127.0.0.1:18084/api/v1/salud
