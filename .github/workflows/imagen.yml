@@ -42,3 +42,16 @@ jobs:
           docker run -d --rm --name barberia-lab8-ghcr -p 127.0.0.1:18084:8080 "$IMAGEN:$GITHUB_REF_NAME"
           trap 'docker stop barberia-lab8-ghcr' EXIT
           curl --fail --show-error --retry 25 --retry-all-errors --retry-delay 1 -i http://127.0.0.1:18084/api/v1/salud
+  release:
+    if: github.repository == 'lamorenoco-star/barberia-lab8'
+    needs: imagen
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Crear release académica
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --verify-tag --title "Prototipo académico · $GITHUB_REF_NAME" --notes "Versión académica aislada de Una Barbería Muy Chimbita. Imagen: ghcr.io/lamorenoco-star/barberia-lab8:$GITHUB_REF_NAME"

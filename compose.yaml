@@ -18,7 +18,7 @@ services:
 
   api:
     build: .
-    image: barberia-lab8-api:0.8.0
+    image: barberia-lab8-api:1.0.0
     ports:
       - "127.0.0.1:${LAB8_API_PORT:-18080}:8080"
     environment:
@@ -45,7 +45,7 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    command: ["sh", "-ec", "php artisan migrate --force && php artisan db:seed --class=LaboratorioDockerSeeder --force && exec php artisan serve --host=0.0.0.0 --port=8080"]
+    command: ["sh", "scripts/start-academic.sh"]
     healthcheck:
       test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/api/v1/salud') === false ? 1 : 0);"]
       interval: 3s

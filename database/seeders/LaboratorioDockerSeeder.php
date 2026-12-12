@@ -27,6 +27,17 @@ class LaboratorioDockerSeeder extends Seeder
             ],
         );
 
+        User::query()->firstOrCreate(
+            ['email' => 'admin.lab8@example.test'],
+            [
+                'name' => 'Administrador académico',
+                'password' => $password,
+                'role' => 'admin',
+                'attention_mode' => 'citas',
+                'active' => true,
+            ],
+        );
+
         Service::query()->firstOrCreate(
             ['name' => 'Corte Laboratorio 8'],
             [

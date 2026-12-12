@@ -16,7 +16,7 @@ class HealthController extends Controller
         return response()->json([
             'status' => 'ok',
             'service' => 'barberia-api',
-            'version' => env('APP_VERSION', '0.8.0'),
+            'version' => env('APP_VERSION', '1.0.0'),
             'timestamp' => now()->toIso8601String(),
         ]);
     }

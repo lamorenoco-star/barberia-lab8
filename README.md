@@ -1,46 +1,90 @@
-# Una Barbería Muy Chimbita | Laboratorio 8
+# Una Barbería Muy Chimbita · Prototipo académico 1.0
 
-Copia académica del backend de la barbería. Laravel sirve la API, MySQL 8.4 guarda las citas y Adminer permite comprobar los registros. Docker Compose usa su propia red y su propio volumen. Los puertos publicados solo escuchan en 127.0.0.1. El proyecto usa datos ficticios y desactiva las integraciones de WhatsApp y correo externo.
+[![CI Laravel](https://github.com/lamorenoco-star/barberia-lab8/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lamorenoco-star/barberia-lab8/actions/workflows/ci.yml)
 
-## Iniciar en una Mac con Docker Desktop o con Docker Engine
+**Ingeniería de Software II · Universidad Nacional de Colombia · 2026-II**
 
-Desde la raíz del repositorio:
+Copia académica aislada de la barbería. Resuelve la necesidad de consultar servicios y horarios, registrar reservas sin choques y consultar la agenda con permisos distintos por rol. No se conecta con el sitio ni con los clientes reales de producción.
 
-```sh
+## Ejecutar desde un clon limpio
+
+Requisitos: Git y Docker Desktop/Engine con Compose. En una terminal:
+
+```bash
+git clone https://github.com/lamorenoco-star/barberia-lab8.git
+cd barberia-lab8
+cp .env.example .env
+docker compose up --build
+```
+
+Cuando MySQL y el backend estén saludables, abrir **http://127.0.0.1:18080/academico.html**. No requiere npm, Composer ni MySQL instalados en el host. Las migraciones y el seeder se ejecutan automáticamente. Para comprobar los servicios desde otra terminal, `docker compose ps` y `curl -i http://127.0.0.1:18080/api/v1/salud`. Para detener sin borrar datos: `docker compose down`.
+
+### Demo sin información real
+
+| Rol | Correo ficticio | Permisos |
+|---|---|---|
+| Barbero | `barbero.lab8@example.test` | Catálogo, disponibilidad, reservas propias, agenda propia. |
+| Administrador | `admin.lab8@example.test` | Catálogo, disponibilidad, reservas y agenda global. |
+
+La contraseña de ambas cuentas es el valor **ficticio** de `LAB8_PASSWORD` en el `.env.example`. No usarla fuera de este prototipo. La aplicación carga un barbero, un administrador y un servicio de corte por $25.000 COP.
+
+1. Ingresar como barbero. Seleccionar servicio y una fecha no dominical; consultar horarios (HU01).
+2. Seleccionar una franja y registrar un nombre/teléfono ficticios (HU02). El backend valida el horario y rechaza duplicados.
+3. Consultar la agenda; pulsar **Agenda global (solo admin)** para observar HTTP 403. Cerrar sesión, ingresar como administrador y consultar la agenda global (HU03).
+
+## Arquitectura y aislamiento
+
+Laravel 12 / PHP, cliente HTML/JS servido desde el mismo backend, API REST JSON con Bearer JWT, Eloquent y MySQL 8.4; Compose coordina los servicios. Se reutiliza la transacción de reserva existente en vez de crear otro esquema de citas.
+
+```mermaid
+flowchart LR
+  Browser[Cliente web /academico.html] -->|HTTP :18080| API[Laravel API :8080\nPHP no root]
+  API -->|PDO MySQL :3306| DB[(MySQL 8.4)]
+  DB --- Vol[(Volumen datos-db)]
+  Adminer[Adminer local :18081] --> DB
+```
+
+El Dockerfile usa dos etapas: Composer instala dependencias de producción en `build`; `runtime` instala PDO MySQL y ejecuta como usuario `app` (UID 1001). Compose espera el healthcheck de MySQL antes de migrar/sembrar. Puertos de host publicados solo en loopback, red y volumen propios del proyecto. No se publica MySQL en el host. WhatsApp y correo externo están deshabilitados mediante configuración ficticia. No ejecutar comandos sobre otros proyectos.
+
+## Variables .env de demostración
+
+| Variable | Uso |
+|---|---|
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_ROOT_PASSWORD` | Base académica MySQL y accesos ficticios locales. |
+| `APP_KEY`, `JWT_SECRET` | Vacías en ejemplo; el arranque genera claves aleatorias efímeras. Pueden configurarse en `.env` local para conservar sesión/token entre reinicios. |
+| `LAB8_PASSWORD` | Contraseña ficticia de ambas cuentas solo para demo. |
+| `LAB8_API_PORT`, `LAB8_ADMINER_PORT` | Puertos de la copia local; 18080 y 18081. |
+
+`.env`, bases locales, llaves y artefactos no se versionan. No se necesita ningún secreto de producción. Nunca copiar un `.env` de la barbería real.
+
+## Pruebas y CI
+
+PHP 8.3/8.4 con extensiones PDO SQLite, mbstring, bcmath, etc., Composer, SQLite y Xdebug para cobertura:
+
+```bash
+composer install
 bash lab/preparar-entorno.sh
-docker compose up -d --build --wait
-docker compose ps
-docker compose logs --tail=25 api
-curl -i http://127.0.0.1:18080/api/v1/salud
+php artisan test --filter=PrototypeFinalTest
+composer test:ci
 ```
 
-El script crea `.env` a partir de `.env.example` y genera una clave de Laravel y una firma JWT de prueba. Compose crea la base de datos, aplica migraciones e inserta un barbero y un servicio ficticios. No hace falta instalar PHP, Composer, MySQL ni npm en el equipo.
+| Historia | Prueba en `tests/Feature/PrototypeFinalTest.php` |
+|---|---|
+| HU01 consultar catálogo y disponibilidad | `test_hu01_consulta_catalogo_y_horarios` |
+| HU02 crear reserva y validar datos y conflicto | `test_hu02_crea_cita_valida_y_rechaza_duplicada` |
+| HU03 consultar agenda y aplicar permiso admin | `test_hu03_consulta_agenda_y_403_para_barbero` |
+| Autenticación y acceso no autorizado | `test_autenticacion_invalida_y_rutas_protegidas` |
 
-## Probar una cita
+`CI Laravel` ejecuta el conjunto de PHPUnit, cobertura Clover/HTML, conserva los artefactos `reportes-php-*`, construye Docker y arranca Compose con MySQL, y verifica las tres historias por HTTP con `lab/smoke-prototipo.py`. No publica imágenes en PR/push ordinario. Los checks de pruebas y Docker deben estar verdes antes de integrar en `main`.
 
-Importe `lab/barberia-lab8.postman_collection.json` en Postman Desktop. Ejecute **Salud**, **Iniciar sesión** y **Crear cita** en ese orden. La colección conserva el token en una variable temporal de la colección. Use una fecha de lunes a sábado con una franja libre. El barbero y servicio tienen ID 1 en una base nueva.
+Tras iniciar Compose se puede verificar también: `python3 lab/smoke-prototipo.py`. Este script usa datos ficticios, envía peticiones HTTP y verifica persistencia y autorización. Ejecutarlo sobre una base de demostración limpia o con horarios disponibles.
 
-Abra [Adminer](http://127.0.0.1:18081). Seleccione MySQL, servidor `db` y use los valores ficticios `DB_USER`, `DB_PASSWORD` y `DB_NAME` de `.env.example`. Consulte:
+## Alcance y entrega
 
-```sql
-SELECT id, client_name, appointment_date, appointment_time, status
-FROM appointments
-WHERE client_name = 'Cliente ficticio Lab 8';
-```
+Pendientes fuera del MVP: turnos por llegada, inventario y punto de venta, nómina, notificaciones externas, encuestas y experiencia completa del cliente público. Se conservan las funcionalidades históricas; no forman parte del flujo evaluado.
 
-`docker compose down` conserva el volumen `datos-db`. `docker compose down -v` lo elimina junto con las citas de prueba. El siguiente `up` vuelve a crear el esquema y los datos iniciales.
-
-## Imágenes y evidencias
-
-`bash lab/verificar-docker.sh` ejecuta las comprobaciones de Docker, registra salidas en `lab/evidencias/` y elimina únicamente los contenedores, la red y los volúmenes creados por esa ejecución. Docker Hub y las capturas de Postman, Adminer y GitHub se comprueban en sus respectivas aplicaciones.
-
-`Dockerfile` separa Composer de la imagen de ejecución. `Dockerfile.simple` conserva las herramientas de construcción para comparar tamaño. Las dos imágenes ejecutan PHP como `app` (UID 1001).
-
-El flujo `Imagen` solo publica paquetes en el repositorio aislado `lamorenoco-star/barberia-lab8` al recibir una etiqueta `v*`. La versión del laboratorio es `v0.8.0`; la misma compilación actualiza `latest`.
-
-```sh
-docker pull ghcr.io/lamorenoco-star/barberia-lab8:v0.8.0
-docker run --rm -d --name barberia-lab8-ghcr -p 127.0.0.1:18084:8080 ghcr.io/lamorenoco-star/barberia-lab8:v0.8.0
-curl -i http://127.0.0.1:18084/api/v1/salud
-docker stop barberia-lab8-ghcr
-```
+- [Repositorio académico](https://github.com/lamorenoco-star/barberia-lab8)
+- [Ejecuciones CI](https://github.com/lamorenoco-star/barberia-lab8/actions)
+- Etiqueta prevista: `v1.0.0` (se crea únicamente después de comprobar el PR).
+- El workflow `Imagen` publica en GHCR cuando se etiqueta una versión y crea la release después del smoke test de la imagen.
+- Capturas del flujo: incorporar únicamente evidencia real obtenida de la ejecución de esta versión.
