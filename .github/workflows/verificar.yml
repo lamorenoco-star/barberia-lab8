@@ -1,31 +1,17 @@
 name: Verificación Docker
-
 'on':
-  push:
-    branches: [main]
-    paths: ['.github/workflows/verificar.yml']
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   docker:
     if: github.repository == 'lamorenoco-star/barberia-lab8'
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
-      - name: Permitir reintentos durante el arranque
-        run: |
-          if ! grep -q -- --retry-all-errors lab/verificar-docker.sh; then
-            sed -i 's/--retry-connrefused /--retry-connrefused --retry-all-errors /' lab/verificar-docker.sh
-            git add lab/verificar-docker.sh
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Reintenta la consulta mientras arranca el contenedor'
-            git push origin HEAD:main
-          fi
+        with:
+          persist-credentials: false
       - name: Ejecutar experimentos de Docker
         run: bash lab/verificar-docker.sh
       - name: Guardar salidas reales

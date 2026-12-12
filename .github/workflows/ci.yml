@@ -42,3 +42,31 @@ jobs:
         with:
           name: reportes-php-${{ matrix.php }}
           path: build/reportes/
+  docker:
+    name: Construcción Docker y flujo MVP
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Arranque desde clon limpio
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+      - name: Comprobar historias y permisos con MySQL
+        run: python3 lab/smoke-prototipo.py
+      - name: Recopilar evidencia
+        if: always()
+        run: |
+          mkdir -p build/reportes-docker
+          docker compose ps > build/reportes-docker/contenedores.txt
+          docker compose logs --no-color api > build/reportes-docker/api.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reportes-docker
+          path: build/reportes-docker/
+      - name: Limpiar solo el proyecto académico de CI
+        if: always()
+        run: docker compose down -v
