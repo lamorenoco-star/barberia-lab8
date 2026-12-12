@@ -1,0 +1,121 @@
+# Manifiestos aislados para kind/minikube. El Secret se crea localmente desde .env.example.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: barberia-academico
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mysql-datos
+  namespace: barberia-academico
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: barberia-academico
+spec:
+  selector: {app: db}
+  ports:
+    - port: 3306
+      targetPort: 3306
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: barberia-academico
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: db}
+  template:
+    metadata:
+      labels: {app: db}
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.4
+          ports: [{containerPort: 3306}]
+          envFrom: [{secretRef: {name: mysql-demo}}]
+          readinessProbe:
+            exec:
+              command: [sh, -ec, 'MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -u "$MYSQL_USER" -D "$MYSQL_DATABASE" -e "SELECT 1"']
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          volumeMounts:
+            - name: datos
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: datos
+          persistentVolumeClaim: {claimName: mysql-datos}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+  namespace: barberia-academico
+spec:
+  selector: {app: api}
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+  namespace: barberia-academico
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      initContainers:
+        - name: espera-mysql
+          image: mysql:8.4
+          envFrom: [{secretRef: {name: mysql-demo}}]
+          command: [sh, -ec, 'until MYSQL_PWD="$MYSQL_PASSWORD" mysql --protocol=TCP -h db -u "$MYSQL_USER" -D "$MYSQL_DATABASE" -e "SELECT 1" >/dev/null 2>&1; do sleep 3; done']
+      containers:
+        - name: api
+          image: barberia-lab8-api:1.0.0
+          imagePullPolicy: Never
+          command: [sh, scripts/start-academic.sh]
+          ports: [{containerPort: 8080}]
+          env:
+            - {name: APP_ENV, value: local}
+            - {name: APP_DEBUG, value: 'false'}
+            - {name: APP_URL, value: 'http://127.0.0.1:18090'}
+            - {name: DB_CONNECTION, value: mysql}
+            - {name: DB_HOST, value: db}
+            - {name: DB_PORT, value: '3306'}
+            - {name: DB_DATABASE, valueFrom: {secretKeyRef: {name: mysql-demo, key: MYSQL_DATABASE}}}
+            - {name: DB_USERNAME, valueFrom: {secretKeyRef: {name: mysql-demo, key: MYSQL_USER}}}
+            - {name: DB_PASSWORD, valueFrom: {secretKeyRef: {name: mysql-demo, key: MYSQL_PASSWORD}}}
+            - {name: LAB8_PASSWORD, valueFrom: {secretKeyRef: {name: mysql-demo, key: LAB8_PASSWORD}}}
+            - {name: CACHE_STORE, value: database}
+            - {name: SESSION_DRIVER, value: database}
+            - {name: QUEUE_CONNECTION, value: sync}
+            - {name: MAIL_MAILER, value: array}
+            - {name: LOG_CHANNEL, value: stderr}
+            - {name: TURN_AUTO_QUEUE, value: 'false'}
+            - {name: WHATSAPP_BOT_ENABLED, value: 'false'}
+            - {name: SURVEY_WHATSAPP_ENABLED, value: 'false'}
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1001
+            allowPrivilegeEscalation: false
+          readinessProbe:
+            httpGet: {path: /api/v1/salud, port: 8080}
+            initialDelaySeconds: 3
+            periodSeconds: 5
