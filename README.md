@@ -85,6 +85,26 @@ Pendientes fuera del MVP: turnos por llegada, inventario y punto de venta, nómi
 
 - [Repositorio académico](https://github.com/lamorenoco-star/barberia-lab8)
 - [Ejecuciones CI](https://github.com/lamorenoco-star/barberia-lab8/actions)
-- Etiqueta prevista: `v1.0.0` (se crea únicamente después de comprobar el PR).
+- [Versión de entrega `v1.0.0`](https://github.com/lamorenoco-star/barberia-lab8/releases/tag/v1.0.0).
 - El workflow `Imagen` publica en GHCR cuando se etiqueta una versión y crea la release después del smoke test de la imagen.
-- Capturas del flujo: incorporar únicamente evidencia real obtenida de la ejecución de esta versión.
+- [PR de demostración bloqueado por la puerta de calidad](https://github.com/lamorenoco-star/barberia-lab8/pull/2) (no integrar).
+- [CI del MVP y cobertura](https://github.com/lamorenoco-star/barberia-lab8/actions/runs/49037202469).
+- [Validación de navegador y Kubernetes](https://github.com/lamorenoco-star/barberia-lab8/actions/runs/49038702175).
+
+### Capturas reales del flujo
+
+Estas imágenes fueron generadas por Chromium en el workflow `Evidencias académicas`; se utilizaron exclusivamente datos ficticios.
+
+| Inicio de sesión | Catálogo y horarios |
+| --- | --- |
+| ![Inicio de sesión](docs/evidencias/01-login.png) | ![Catálogo y disponibilidad](docs/evidencias/02-catalogo-horarios.png) |
+
+| Reserva persistida | Barbero sin permiso (403) |
+| --- | --- |
+| ![Reserva y agenda](docs/evidencias/03-reserva-agenda.png) | ![Acceso denegado 403](docs/evidencias/04-barbero-403.png) |
+
+![Agenda global disponible para el administrador](docs/evidencias/05-agenda-administrador.png)
+
+### Kubernetes (bonificación)
+
+El workflow `Evidencias académicas` crea un clúster kind de CI, carga la imagen académica, aplica `k8s/academico.yaml` y comprueba el flujo HTTP con MySQL. Los dos deployments deben estar `Running`, el PVC `mysql-datos` en `Bound` y las tres historias operativas. Los datos y credenciales son ficticios y se generan en el clúster temporal; no se conecta a producción. Los artefactos `evidencias-kubernetes` y `evidencias-navegador` contienen el estado real y las capturas.

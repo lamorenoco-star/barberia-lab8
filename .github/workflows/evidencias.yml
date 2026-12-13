@@ -1,0 +1,83 @@
+name: Evidencias académicas
+'on':
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  navegador:
+    name: Navegador real y capturas del MVP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - name: Levantar proyecto académico
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+      - name: Preparar Chromium y Playwright
+        run: |
+          python3 -m pip install playwright==1.51.0
+          python3 -m playwright install --with-deps chromium
+      - name: Probar la interfaz real
+        run: python3 lab/smoke-navegador.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidencias-navegador
+          path: build/evidencias-navegador/
+      - name: Detener entorno de CI
+        if: always()
+        run: docker compose down -v
+  kubernetes:
+    name: Kubernetes en kind y flujo MySQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with: {persist-credentials: false}
+      - uses: helm/kind-action@v1
+        with: {cluster_name: barberia-lab8-ci}
+      - name: Construir y cargar imagen académica
+        run: |
+          docker build -t barberia-lab8-api:1.0.0 .
+          kind load docker-image barberia-lab8-api:1.0.0 --name barberia-lab8-ci
+      - name: Desplegar manifiestos aislados
+        shell: bash
+        run: |
+          cp .env.example .env
+          set -a
+          source .env
+          set +a
+          kubectl create namespace barberia-academico
+          kubectl -n barberia-academico create secret generic mysql-demo \
+            --from-literal=MYSQL_DATABASE="$DB_NAME" --from-literal=MYSQL_USER="$DB_USER" \
+            --from-literal=MYSQL_PASSWORD="$DB_PASSWORD" --from-literal=MYSQL_ROOT_PASSWORD="$DB_ROOT_PASSWORD" \
+            --from-literal=LAB8_PASSWORD="$LAB8_PASSWORD"
+          kubectl apply -f k8s/academico.yaml
+          kubectl -n barberia-academico rollout status deployment/db --timeout=240s
+          kubectl -n barberia-academico rollout status deployment/api --timeout=240s
+      - name: Probar las tres historias en kind
+        run: |
+          mkdir -p build/evidencias-kubernetes
+          kind get clusters | tee build/evidencias-kubernetes/cluster.txt
+          kubectl -n barberia-academico get pods,svc,pvc -o wide | tee build/evidencias-kubernetes/recursos.txt
+          kubectl -n barberia-academico port-forward service/api 18090:8080 >/tmp/barberia-port-forward.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          curl --fail --retry 25 --retry-all-errors --retry-delay 1 http://127.0.0.1:18090/api/v1/salud
+          LAB8_API_PORT=18090 python3 lab/smoke-prototipo.py | tee build/evidencias-kubernetes/smoke.txt
+      - name: Evidencia de diagnóstico
+        if: always()
+        run: |
+          mkdir -p build/evidencias-kubernetes
+          kubectl -n barberia-academico get pods,svc,pvc -o wide > build/evidencias-kubernetes/estado.txt || true
+          kubectl -n barberia-academico logs deployment/api --tail=200 > build/evidencias-kubernetes/api.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: evidencias-kubernetes
+          path: build/evidencias-kubernetes/
